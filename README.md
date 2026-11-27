@@ -1,5 +1,7 @@
 # Zabbix 8.0 LTS na Debianu 13 (Vagrant)
 
+![Zabbix 8 na Debianu 13](Images/hero.png)
+
 Autor: Pavel Podzimek (Paulie795), 3.I
 
 Vagrant vytvoří VM s Debianem 13 a provisioning skripty do ní automaticky nainstalují MariaDB, Zabbix server 8.0 LTS, webové rozhraní (Apache) a Zabbix Agent 2. Ruční zásahy ve VM nejsou potřeba.
