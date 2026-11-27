@@ -1,6 +1,6 @@
 # Zabbix 8.0 LTS na Debianu 13 (Vagrant)
 
-![Zabbix 8 na Debianu 13](Images/hero2.png)
+![Zabbix 8 na Debianu 13](Images/hero3.png)
 
 Autor: Pavel Podzimek (Paulie795), 3.I
 
