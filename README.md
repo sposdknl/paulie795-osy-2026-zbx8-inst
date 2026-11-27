@@ -1,60 +1,108 @@
-# Samostatná práce: Instalace Zabbixu 8.0 LTS
+# Zabbix 8.0 LTS na Debianu 13 (Vagrant)
 
-![Titulní ilustrace s logy Zabbix, Vagrant a Debian nad virtuálním serverem](Images/zabbix-8-cover.png)
+Autor: Pavel Podzimek (Paulie795), 3.I
 
-## Cíl
+Vagrant vytvoří VM s Debianem 13 a provisioning skripty do ní automaticky nainstalují MariaDB, Zabbix server 8.0 LTS, webové rozhraní (Apache) a Zabbix Agent 2. Ruční zásahy ve VM nejsou potřeba.
 
-Připravte reprodukovatelnou instalaci **Zabbix serveru 8.0 LTS** ve virtuálním stroji **Debian 13**. Virtuální stroj vytvořte pomocí **Vagrantu** a instalaci proveďte **shell skriptem** spuštěným jako Vagrant provisioning. Pro databázi použijte **MariaDB**. Na stejný stroj nainstalujte také Zabbix Agent 2 a zpřístupněte webové rozhraní.
+## Spuštění
 
-Svůj studentský repozitář si vytvořte přes [odkaz k zadání v GitHub Classroom](https://osy.sposdk.cz/zadani/osy-2026-zbx8-inst). Výsledkem má být projekt, který lze spustit z čistého klonu příkazem `vagrant up`, bez ruční instalace balíčků uvnitř virtuálního stroje.
+Potřeba: VirtualBox, Vagrant, internet, cca 4 GB volné RAM.
 
-## 1. Virtuální stroj a automatizace
+```sh
+vagrant up          # vytvoření a instalace
+vagrant ssh         # přihlášení do VM
+vagrant provision   # opakované spuštění skriptů (DB se znovu neimportuje)
+```
 
-- Vytvořte `Vagrantfile` pro Debian 13 (například box `bento/debian-13`) a VirtualBox. Nastavte alespoň 2 CPU a 2 GB RAM; při nedostatku paměti na hostiteli můžete po zdůvodnění v dokumentaci parametry upravit.
-- Nastavte hostname a přesměrování HTTP portu na `127.0.0.1` hostitelského počítače. SSH zpřístupněte přes `vagrant ssh`; případné vlastní přesměrování SSH omezte také na `127.0.0.1`.
-- Připojte jeden nebo více shell skriptů pomocí `config.vm.provision "shell"`. Skripty musí být součástí repozitáře a musí instalaci dokončit bez ručního spouštění příkazů ve VM.
-- Skript musí při chybě skončit nenulovým návratovým kódem. Opakované spuštění `vagrant provision` nesmí zničit existující databázi ani vyžadovat ruční opravu. Opakovatelnost scriptu není primárně nutná je jen výhodou. Nebude známkováno.
+Web: **http://127.0.0.1:8080/zabbix/** (port 80 z VM je přesměrovaný jen na 127.0.0.1 hostitele).
 
-## 2. Instalace Zabbixu
+Přihlášení: uživatel `Admin`, heslo zjistíš ve VM:
 
-Ve skriptu proveďte tyto kroky:
+```sh
+sudo cat /var/lib/zabbix-install/admin-password
+```
 
-1. Přidejte **oficiální repozitář Zabbix 8.0 pro Debian 13** a nainstalujte balíčky pro Zabbix server s databází MySQL/MariaDB, webové rozhraní, Apache, SQL schéma a Zabbix Agent 2. Nepoužívejte balíčky Zabbixu z výchozího repozitáře Debianu.
-2. Nainstalujte MariaDB, vytvořte databázi `zabbix` s kódováním `utf8mb4` a uživatele s přístupem pouze k této databázi. Počáteční schéma a data importujte právě jednou.
-3. Nastavte připojení Zabbix serveru a webového rozhraní k databázi. Hesla nesmějí být zveřejněna v README, snímcích obrazovky ani v historii Git. Popište, jak se při spuštění předávají nebo vytvářejí.
-4. Spusťte a povolte služby MariaDB, Zabbix server, Zabbix Agent 2 a Apache. Agenta nastavte tak, aby monitoroval místní server.
-5. Dokončete prvotní nastavení webového rozhraní. V jeho záhlaví nastavte vlastní rozpoznatelný název serveru, například své jméno nebo školní identifikátor. Instalujte do systému `zabbix.conf.php` a nakonfigurujte ho tak aby nebylo nutné ručně procházet PHP wizard.
+## VM
 
-Při postupu vycházejte z [oficiální instalace Zabbixu](https://www.zabbix.com/download), [poznámek k balíčkům](https://www.zabbix.com/documentation/8.0/en/manual/installation/install/packages) a [požadavků Zabbixu 8.0](https://www.zabbix.com/documentation/8.0/en/manual/installation/requirements). Adresu a název instalačního balíčku repozitáře ověřte při práci podle aktuálního oficiálního návodu.
+| | |
+|---|---|
+| Box | `bento/debian-13` |
+| Hostname | `debian13-podzimek` |
+| CPU / RAM | 2 / 4096 MB |
+| Port | 80 → 127.0.0.1:8080 |
 
-## 3. Ověření monitorování
+## Skripty
 
-- Otevřete webové rozhraní z hostitelského počítače. Uveďte přesnou adresu a port ve svém README.
-- Přidejte místní Debian 13 jako hosta a přiřaďte vhodnou šablonu pro Zabbix Agent 2. V **Latest data** ukažte aktuální hodnoty z agenta.
-- Importujte hosta `sposdk.cz` z některého souboru v adresáři [`Zabbix/export`](Zabbix/export/) a ověřte v **Latest data** hodnoty pro TLS/SSL certifikát `https://sposdk.cz`. Pokud import staršího exportu vyžaduje úpravu pro Zabbix 8.0, změnu popište a upravený export odevzdejte.
-- Ověřte běh služeb příkazem `systemctl status` nebo `systemctl is-active`.
+**`scripts/install-zabbix-server.sh`**
+- přidá oficiální repozitář Zabbix 8.0 pro Debian 13 a ověří, že je nainstalovaná verze 8.0
+- nainstaluje `mariadb-server`, `zabbix-server-mysql`, `zabbix-frontend-php`, `zabbix-apache-conf`, `zabbix-sql-scripts`, `zabbix-agent2`
+- vytvoří databázi `zabbix` (utf8mb4) a uživatele `zabbix`, který má práva jen na tuto DB
+- schéma importuje jen jednou (pozná to podle tabulky `dbversion`)
+- zapíše DB heslo do `zabbix_server.conf` a vygeneruje `/etc/zabbix/web/zabbix.conf.php`, takže se PHP wizard neprochází
+- název serveru v záhlaví webu: **Pavel Podzimek · Debian 13 · Zabbix 8**
+- agent 2 hlásí na 127.0.0.1 jako `debian13-podzimek`
+- povolí a spustí `mariadb`, `zabbix-server`, `zabbix-agent2`, `apache2`
 
-## 4. Odevzdání
+**`scripts/configure-hosts.sh`** (přes Zabbix API)
+- vytvoří skupinu `SPOS Lab` a host `debian13-podzimek` se šablonou `Linux by Zabbix agent` (127.0.0.1:10050)
+- naimportuje host `sposdk.cz` z `Zabbix/export/sposdk.cz_hosts.yaml`
+- změní výchozí heslo `Admin` na náhodné
 
-Ve svém GitHub Classroom repozitáři odevzdejte:
+## Hesla
 
-- `Vagrantfile`, všechny provisioning skripty a případné konfigurační šablony;
-- vlastní `README.md` s předpoklady, příkazy pro spuštění (`vagrant up`, `vagrant ssh`, `vagrant provision`), adresou webu, postupem ověření a popisem řešení potíží, na které jste narazili;
-- snímky obrazovky v adresáři `Images/`: web s vaším názvem serveru, dostupný místní host a jeho aktuální data, monitoring certifikátu `sposdk.cz` a ověření běhu služeb;
-- odkaz na repozitář v Teams.
-- soubory zadání odstraňte a ponechte jen Vaši práci.
+V repozitáři žádné heslo není. Při prvním provisioningu se ve VM vygenerují náhodná hesla (`openssl rand`) do `/var/lib/zabbix-install/` (adresář jen pro root):
+- `db-password` – heslo DB uživatele `zabbix`
+- `admin-password` – heslo webového účtu `Admin`
 
-Do repozitáře neukládejte `.vagrant/`, virtuální disk, hesla ani soubory s tajnými údaji. Před odevzdáním ověřte projekt z čistého klonu nebo po `vagrant destroy` a novém `vagrant up`.
+Při dalším `vagrant provision` se použijí stejná hesla, takže se nic nerozbije.
 
-## Hodnocení (30 bodů)
+## Úprava exportu sposdk.cz
 
-| Kritérium | Body |
-| --- | ---: |
-| Funkční Vagrantfile s Debianem 13 a dostupným webem | 5 |
-| Automatická instalace Zabbixu 8.0 LTS, MariaDB a webového rozhraní | 10 |
-| Instalace agenta, místní host a aktuální data | 4 |
-| Monitoring TLS/SSL certifikátu `sposdk.cz` | 4 |
-| Opakovatelný provisioning a bezpečné zacházení s hesly | 3 |
-| Dokumentace a požadované snímky obrazovky | 4 |
+Původní export byl pro Zabbix 7.0. Upravil jsem:
+- `version: '7.0'` → `'8.0'`
+- rozhraní agenta doplněno explicitně (`type: ZABBIX`, `ip: 127.0.0.1`, `port: 10050`), aby šablona `Website certificate by Zabbix agent 2` měla přes koho sbírat data
 
-Soubory v adresáři [`Example`](Example/) zachycují starší řešení pro Zabbix 7.0. Nejsou hotovým řešením této práce; zejména jejich repozitář, parametry VM a práce s heslem nesplňují nové požadavky.
+Certifikát kontroluje místní agent 2 (plugin WebCertificate) podle makra `{$CERT.WEBSITE.HOSTNAME}=sposdk.cz`.
+
+## Ověření
+
+```sh
+vagrant ssh
+systemctl is-active mariadb zabbix-server zabbix-agent2 apache2
+zabbix_server -V
+zabbix_agent2 -V
+zabbix_agent2 -t 'web.certificate.get[sposdk.cz,443]'
+```
+
+Ve webu: **Monitoring → Latest data**, hosté `debian13-podzimek` a `sposdk.cz`.
+
+## Snímky
+
+Web s mým názvem serveru:
+
+![Web](Images/web.png)
+
+Místní host a jeho data:
+
+![Host](Images/host-data.png)
+
+Certifikát sposdk.cz:
+
+![Certifikat](Images/cert.png)
+
+Služby:
+
+![Sluzby](Images/services.png)
+
+## Problémy
+
+- `zabbix_agent2 -V | head -1` shazovalo skript se `set -o pipefail` (SIGPIPE), používám `sed -n 1p`.
+- Web nejel, dokud nebyl přesměrovaný port 80 ve Vagrantfile.
+- Přihlášení webu k DB přes `www-data` s prázdným heslem nefunguje bez unix_socket uživatele, proto má DB uživatel náhodné heslo a `zabbix.conf.php` ho dostane od skriptu.
+- Port 8080 musí být volný, jinou VM na něm je potřeba vypnout (`vagrant halt`).
+
+## Zdroje
+
+- https://www.zabbix.com/download
+- https://www.zabbix.com/documentation/8.0/en/manual/installation/install/packages
+- https://www.zabbix.com/documentation/8.0/en/manual/installation/requirements

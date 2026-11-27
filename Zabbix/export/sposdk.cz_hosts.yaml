@@ -1,5 +1,5 @@
 zabbix_export:
-  version: '7.0'
+  version: '8.0'
   host_groups:
     - uuid: 85b0c8978045457f96dd327a952f1a91
       name: 'Web Certificate'
@@ -11,7 +11,11 @@ zabbix_export:
       groups:
         - name: 'Web Certificate'
       interfaces:
-        - interface_ref: if1
+        - type: ZABBIX
+          ip: 127.0.0.1
+          dns: ''
+          port: '10050'
+          interface_ref: if1
       macros:
         - macro: '{$CERT.WEBSITE.HOSTNAME}'
           value: sposdk.cz
